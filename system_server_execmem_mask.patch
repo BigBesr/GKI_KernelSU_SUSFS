@@ -85,18 +85,21 @@
  
      length = ksu_avc_has_perm_compat(current_sid(), SECINITSID_SECURITY, SECCLASS_SECURITY, SECURITY__COMPUTE_AV, NULL);
      if (length)
-@@ -215,6 +286,10 @@
+@@ -215,6 +286,13 @@
  
      sconlen = strlen(scon);
      tconlen = strlen(tcon);
 +    if (!ksu_execmem_mask)
 +        ksu_resolve_execmem_mask();
++    if (ksu_ctx_type_is(scon, "u:r:system_server") && ksu_ctx_type_is(tcon, "u:r:system_server"))
++        pr_info("selinux_hide: execmem hit uid=%d tclass=%u expect=%u mask=0x%x\n", current_uid().val,
++                tclass, ksu_execmem_tclass, ksu_execmem_mask);
 +    execmem_probe = current_uid().val >= 10000 && ksu_execmem_mask && tclass == ksu_execmem_tclass &&
 +                    ksu_ctx_type_is(scon, "u:r:system_server") && ksu_ctx_type_is(tcon, "u:r:system_server");
  
      length =
          __security_context_to_sid_with_policy(backup_sepolicy, scon, sconlen, &ssid, SECSID_NULL, GFP_KERNEL, NULL, NULL);
-@@ -229,6 +302,9 @@
+@@ -229,6 +307,9 @@
      }
  
      security_compute_av_user_with_policy(backup_sepolicy, ssid, tsid, tclass, &avd);
@@ -106,7 +109,7 @@
  
      // stock reads 1; a loader load_policy may have bumped the backup before we load
      avd.seqno = 1;
-@@ -801,6 +877,7 @@
+@@ -801,6 +882,7 @@
          pr_err("no backup sepolicy available, please save feature and reboot to retry!\n");
          return -EAGAIN;
      }
