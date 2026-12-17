@@ -188,7 +188,7 @@ runs:
         pat = re.compile(r'length = scnprintf\(buf, SIMPLE_TRANSACTION_LIMIT,\s*"%x %x %x %x %u %x",\s*avd\.allowed, 0xffffffff,')
         m = pat.search(s)
         assert m, 'scnprintf anchor not found'
-        mask = '\tif (current_uid().val >= 10000 &&\n\t    !strncmp(scon, "u:r:system_server:", 18) &&\n\t    !strncmp(tcon, "u:r:system_server:", 18))\n\t\tavd.allowed = 0; /* ku_execmem_mask */\n'
+        mask = '\tif (current_uid().val >= 10000 &&\n\t    !strncmp(scon, "u:r:system_server:", 18) &&\n\t    !strncmp(tcon, "u:r:system_server:", 18)) {\n\t\tpr_info("selinuxx uid=%u tclass=%u\\n", current_uid().val, tclass);\n\t\tavd.allowed = 0; /* ku_execmem_mask */\n\t}\n'
         s = s[:m.start()] + mask + s[m.start():]
         if '#include <linux/cred.h>' not in s:
             j = s.find('#include <linux/fs.h>')
