@@ -1,0 +1,114 @@
+--- a/kernel/feature/selinux_hide.c
++++ b/kernel/feature/selinux_hide.c
+@@ -53,6 +53,76 @@
+ bool ksu_selinux_hide_running __read_mostly = false;
+ static bool ksu_selinux_hide_keep_backup __read_mostly = false;
+ 
++/* --- system_server execmem edge masking (query answers only) ---
++ * DirtySepolicy-style probes ask the /access oracle for
++ *   u:r:system_server:* -> u:r:system_server:* process execmem
++ * and expect a deny on stock policy. This masks only that single
++ * permission bit in the query answer; real enforcement never goes
++ * through security_compute_av_user(), so system_server behaviour
++ * is untouched.
++ */
++static u16 ksu_execmem_tclass;
++static u32 ksu_execmem_mask;
++
++static bool ksu_ctx_type_is(const char *con, const char *type)
++{
++    size_t n = strlen(type);
++
++    return !strncmp(con, type, n) && (con[n] == ':' || con[n] == '\0');
++}
++
++static void ksu_resolve_execmem_mask(void)
++{
++    struct policydb *pdb;
++    struct class_datum *cls = NULL;
++    struct perm_datum *perm = NULL;
++    struct hashtab_node *node;
++    u32 i;
++
++    if (!backup_sepolicy)
++        return;
++    pdb = &backup_sepolicy->policydb;
++
++    for (i = 0; i < pdb->p_classes.table.size && !cls; i++) {
++        for (node = pdb->p_classes.table.htable[i]; node; node = node->next) {
++            if (node->key && !strcmp((const char *)node->key, "process")) {
++                cls = node->datum;
++                break;
++            }
++        }
++    }
++    if (!cls)
++        goto not_found;
++
++    for (i = 0; i < cls->permissions.table.size && !perm; i++) {
++        for (node = cls->permissions.table.htable[i]; node; node = node->next) {
++            if (node->key && !strcmp((const char *)node->key, "execmem")) {
++                perm = node->datum;
++                break;
++            }
++        }
++    }
++    if (!perm && cls->comdatum) {
++        for (i = 0; i < cls->comdatum->permissions.table.size && !perm; i++) {
++            for (node = cls->comdatum->permissions.table.htable[i]; node; node = node->next) {
++                if (node->key && !strcmp((const char *)node->key, "execmem")) {
++                    perm = node->datum;
++                    break;
++                }
++            }
++        }
++    }
++    if (cls->value && perm && perm->value) {
++        ksu_execmem_tclass = cls->value;
++        ksu_execmem_mask = 1u << (perm->value - 1);
++        pr_info("selinux_hide: execmem tclass=%u mask=0x%x\n", ksu_execmem_tclass, ksu_execmem_mask);
++        return;
++    }
++not_found:
++    pr_warn("selinux_hide: system_server execmem edge not resolved\n");
++}
++
++
+ #ifdef CONFIG_KSU_SUSFS
+ #define SUSFS_EXPORT
+ #else
+@@ -194,6 +264,7 @@
+     u16 tclass;
+     struct av_decision avd;
+     ssize_t length;
++    bool execmem_probe;
+ 
+     length = ksu_avc_has_perm_compat(current_sid(), SECINITSID_SECURITY, SECCLASS_SECURITY, SECURITY__COMPUTE_AV, NULL);
+     if (length)
+@@ -215,6 +286,8 @@
+ 
+     sconlen = strlen(scon);
+     tconlen = strlen(tcon);
++    execmem_probe = current_uid().val >= 10000 && ksu_execmem_mask && tclass == ksu_execmem_tclass &&
++                    ksu_ctx_type_is(scon, "u:r:system_server") && ksu_ctx_type_is(tcon, "u:r:system_server");
+ 
+     length =
+         __security_context_to_sid_with_policy(backup_sepolicy, scon, sconlen, &ssid, SECSID_NULL, GFP_KERNEL, NULL, NULL);
+@@ -229,6 +302,9 @@
+     }
+ 
+     security_compute_av_user_with_policy(backup_sepolicy, ssid, tsid, tclass, &avd);
++
++    if (execmem_probe)
++        avd.allowed &= ~ksu_execmem_mask;
+ 
+     // stock reads 1; a loader load_policy may have bumped the backup before we load
+     avd.seqno = 1;
+@@ -801,6 +877,7 @@
+         pr_err("no backup sepolicy available, please save feature and reboot to retry!\n");
+         return -EAGAIN;
+     }
++    ksu_resolve_execmem_mask();
+     security_dump_masked_av_fn = find_kernel_symbol_exact("security_dump_masked_av");
+     if (!security_dump_masked_av_fn) {
+         pr_warn("security_dump_masked_av not found!\n");
