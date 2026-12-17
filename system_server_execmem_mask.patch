@@ -1,6 +1,6 @@
 --- a/kernel/feature/selinux_hide.c
 +++ b/kernel/feature/selinux_hide.c
-@@ -53,6 +53,76 @@
+@@ -53,6 +53,84 @@
  bool ksu_selinux_hide_running __read_mostly = false;
  static bool ksu_selinux_hide_keep_backup __read_mostly = false;
  
@@ -14,6 +14,7 @@
 + */
 +static u16 ksu_execmem_tclass;
 +static u32 ksu_execmem_mask;
++static bool ksu_execmem_resolved;
 +
 +static bool ksu_ctx_type_is(const char *con, const char *type)
 +{
@@ -30,8 +31,12 @@
 +    struct hashtab_node *node;
 +    u32 i;
 +
-+    if (!backup_sepolicy)
++    if (ksu_execmem_resolved)
 +        return;
++    if (!backup_sepolicy) {
++        ksu_execmem_resolved = true;
++        return;
++    }
 +    pdb = &backup_sepolicy->policydb;
 +
 +    for (i = 0; i < pdb->p_classes.table.size && !cls; i++) {
@@ -42,75 +47,83 @@
 +            }
 +        }
 +    }
-+    if (!cls)
-+        goto not_found;
-+
-+    for (i = 0; i < cls->permissions.table.size && !perm; i++) {
-+        for (node = cls->permissions.table.htable[i]; node; node = node->next) {
-+            if (node->key && !strcmp((const char *)node->key, "execmem")) {
-+                perm = node->datum;
-+                break;
-+            }
-+        }
-+    }
-+    if (!perm && cls->comdatum) {
-+        for (i = 0; i < cls->comdatum->permissions.table.size && !perm; i++) {
-+            for (node = cls->comdatum->permissions.table.htable[i]; node; node = node->next) {
++    if (cls) {
++        for (i = 0; i < cls->permissions.table.size && !perm; i++) {
++            for (node = cls->permissions.table.htable[i]; node; node = node->next) {
 +                if (node->key && !strcmp((const char *)node->key, "execmem")) {
 +                    perm = node->datum;
 +                    break;
 +                }
 +            }
 +        }
++        if (!perm && cls->comdatum) {
++            for (i = 0; i < cls->comdatum->permissions.table.size && !perm; i++) {
++                for (node = cls->comdatum->permissions.table.htable[i]; node; node = node->next) {
++                    if (node->key && !strcmp((const char *)node->key, "execmem")) {
++                        perm = node->datum;
++                        break;
++                    }
++                }
++            }
++        }
 +    }
-+    if (cls->value && perm && perm->value) {
-+        ksu_execmem_tclass = cls->value;
-+        ksu_execmem_mask = 1u << (perm->value - 1);
-+        pr_info("selinux_hide: execmem tclass=%u mask=0x%x\n", ksu_execmem_tclass, ksu_execmem_mask);
-+        return;
++    if (cls && cls->value && perm && perm->value && perm->value <= 32) {
++        u16 tclass_val = cls->value;
++        u32 mask_val = 1u << (perm->value - 1);
++
++        WRITE_ONCE(ksu_execmem_tclass, tclass_val);
++        /* write the mask last: readers test it before using tclass */
++        WRITE_ONCE(ksu_execmem_mask, mask_val);
++        pr_info("selinux_hide: execmem tclass=%u mask=0x%x\n", tclass_val, mask_val);
++    } else {
++        pr_warn("selinux_hide: system_server execmem edge not resolved\n");
 +    }
-+not_found:
-+    pr_warn("selinux_hide: system_server execmem edge not resolved\n");
++    ksu_execmem_resolved = true;
 +}
 +
 +
  #ifdef CONFIG_KSU_SUSFS
  #define SUSFS_EXPORT
  #else
-@@ -194,6 +264,10 @@
+@@ -194,10 +272,14 @@
      u16 tclass;
      struct av_decision avd;
      ssize_t length;
 +    bool execmem_probe;
-+
-+    if (!ksu_execmem_mask)
-+        ksu_resolve_execmem_mask();
  
      length = ksu_avc_has_perm_compat(current_sid(), SECINITSID_SECURITY, SECCLASS_SECURITY, SECURITY__COMPUTE_AV, NULL);
      if (length)
-@@ -215,6 +289,11 @@
+         goto out;
++
++    if (!ksu_execmem_resolved)
++        ksu_resolve_execmem_mask();
+ 
+     length = -ENOMEM;
+     scon = kzalloc(size + 1, GFP_KERNEL);
+@@ -215,6 +297,12 @@
  
      sconlen = strlen(scon);
      tconlen = strlen(tcon);
-+    execmem_probe = current_uid().val >= 10000 &&
++    execmem_probe = READ_ONCE(ksu_execmem_mask) && tclass == READ_ONCE(ksu_execmem_tclass) &&
++                    current_uid().val >= 10000 &&
 +                    ksu_ctx_type_is(scon, "u:r:system_server") && ksu_ctx_type_is(tcon, "u:r:system_server");
 +    if (execmem_probe)
-+        pr_info("selinux_hide: execmem hit uid=%d tclass=%u expect=%u mask=0x%x\n", current_uid().val,
-+                tclass, ksu_execmem_tclass, ksu_execmem_mask);
++        pr_debug("selinuxx hit uid=%u tclass=%u expect=%u mask=0x%x\n", current_uid().val,
++                 tclass, READ_ONCE(ksu_execmem_tclass), READ_ONCE(ksu_execmem_mask));
  
      length =
          __security_context_to_sid_with_policy(backup_sepolicy, scon, sconlen, &ssid, SECSID_NULL, GFP_KERNEL, NULL, NULL);
-@@ -229,6 +308,9 @@
+@@ -229,6 +317,9 @@
      }
  
      security_compute_av_user_with_policy(backup_sepolicy, ssid, tsid, tclass, &avd);
 +
 +    if (execmem_probe)
-+        avd.allowed &= ~ksu_execmem_mask;
++        avd.allowed &= ~READ_ONCE(ksu_execmem_mask);
  
      // stock reads 1; a loader load_policy may have bumped the backup before we load
      avd.seqno = 1;
-@@ -801,6 +883,7 @@
+@@ -801,6 +892,7 @@
          pr_err("no backup sepolicy available, please save feature and reboot to retry!\n");
          return -EAGAIN;
      }
