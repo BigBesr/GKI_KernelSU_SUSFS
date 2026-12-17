@@ -85,10 +85,12 @@
  
      length = ksu_avc_has_perm_compat(current_sid(), SECINITSID_SECURITY, SECCLASS_SECURITY, SECURITY__COMPUTE_AV, NULL);
      if (length)
-@@ -215,6 +286,8 @@
+@@ -215,6 +286,10 @@
  
      sconlen = strlen(scon);
      tconlen = strlen(tcon);
++    if (!ksu_execmem_mask)
++        ksu_resolve_execmem_mask();
 +    execmem_probe = current_uid().val >= 10000 && ksu_execmem_mask && tclass == ksu_execmem_tclass &&
 +                    ksu_ctx_type_is(scon, "u:r:system_server") && ksu_ctx_type_is(tcon, "u:r:system_server");
  
