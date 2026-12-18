@@ -10,6 +10,10 @@ runs:
   steps:
     - name: Single manager for SukiSU-Ultra (trim cert table)
       shell: bash
+      # SUSFS-off builds track SukiSU main, where the apk_sign_keys[] table has
+      # moved out of kernel/manager/apk_sign.c. The trim is a hardening nicety,
+      # not a build requirement - don't kill the kernel build over it.
+      continue-on-error: true
       working-directory: ${{ github.workspace }}/kernel
       run: |
         set -euo pipefail
