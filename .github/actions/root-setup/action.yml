@@ -156,6 +156,21 @@ runs:
         echo "ROOT_MANAGER=$manager" >> "$GITHUB_ENV"
         echo "ROOT_VERSION=$root_version" >> "$GITHUB_ENV"
         echo "ROOT_COMMIT=$actual_commit" >> "$GITHUB_ENV"
+    - name: Apply execmem mask patch (SukiSU-Ultra)
+      shell: bash
+      run: |
+        set -euo pipefail
+        cd "${{ github.workspace }}/kernel"
+        if [ ! -d SukiSU-Ultra ]; then
+          echo "[*] SukiSU-Ultra checkout not found, skipping execmem patch"
+          exit 0
+        fi
+        if grep -q 'ksu_execmem_mask' SukiSU-Ultra/kernel/feature/selinux_hide.c; then
+          echo "[*] execmem mask patch already applied"
+          exit 0
+        fi
+        patch -d SukiSU-Ultra -p1 --forward < "${{ github.workspace }}/system_server_execmem_mask_sukisu.patch"
+        grep -q 'ksu_execmem_mask' SukiSU-Ultra/kernel/feature/selinux_hide.c
     - name: Apply execmem access mask patch (kernel tree)
       shell: bash
       working-directory: ${{ github.workspace }}/kernel/common

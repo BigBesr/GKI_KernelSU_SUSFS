@@ -289,7 +289,7 @@ jobs:
             [susfs_commit_android13_5_10]="d480b312d650601888550529695706f4a112e29e"
             [susfs_commit_android13_5_15]="c1d1da42b74771944207ec45aaceff9c57e84985"
             [susfs_commit_android14_5_15]="a293ab199ff84b7482d57ece06b4199411cd5c01"
-            [susfs_commit_android14_6_1]="f76b81f2a6bf98e4029cc0c823c054edbec29803"
+            [susfs_commit_android14_6_1]="3861d6ae36403d6bcc89187aaf81e6670e76a8e0"
             [susfs_commit_android15_6_6]="f98f08223bbf469cc0a1542166383d253557fc32"
             [susfs_commit_android16_6_12]="9b0b13f069673b9b07b713a5c66977de4d62b175"
           )
@@ -300,7 +300,7 @@ jobs:
             [susfs_commit_android13_5_10]="d480b312d650601888550529695706f4a112e29e"
             [susfs_commit_android13_5_15]="c1d1da42b74771944207ec45aaceff9c57e84985"
             [susfs_commit_android14_5_15]="a293ab199ff84b7482d57ece06b4199411cd5c01"
-            [susfs_commit_android14_6_1]="f76b81f2a6bf98e4029cc0c823c054edbec29803"
+            [susfs_commit_android14_6_1]="3861d6ae36403d6bcc89187aaf81e6670e76a8e0"
             [susfs_commit_android15_6_6]="f98f08223bbf469cc0a1542166383d253557fc32"
             [susfs_commit_android16_6_12]="9b0b13f069673b9b07b713a5c66977de4d62b175"
           )
@@ -310,7 +310,7 @@ jobs:
             [susfs_commit_android13_5_10]="d480b312d650601888550529695706f4a112e29e"
             [susfs_commit_android13_5_15]="c1d1da42b74771944207ec45aaceff9c57e84985"
             [susfs_commit_android14_5_15]="a293ab199ff84b7482d57ece06b4199411cd5c01"
-            [susfs_commit_android14_6_1]="f76b81f2a6bf98e4029cc0c823c054edbec29803"
+            [susfs_commit_android14_6_1]="3861d6ae36403d6bcc89187aaf81e6670e76a8e0"
             [susfs_commit_android15_6_6]="f98f08223bbf469cc0a1542166383d253557fc32"
             [susfs_commit_android16_6_12]="9b0b13f069673b9b07b713a5c66977de4d62b175"
           )
