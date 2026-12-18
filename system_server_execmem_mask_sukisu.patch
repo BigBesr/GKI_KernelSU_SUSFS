@@ -1,5 +1,5 @@
 diff --git a/kernel/feature/selinux_hide.c b/kernel/feature/selinux_hide.c
-index ca0c04a..2e2de03 100644
+index ca0c04a..a32ad01 100644
 --- a/kernel/feature/selinux_hide.c
 +++ b/kernel/feature/selinux_hide.c
 @@ -28,6 +28,81 @@ static DEFINE_MUTEX(selinux_hide_mutex);
@@ -39,35 +39,35 @@ index ca0c04a..2e2de03 100644
 +        return;
 +    pdb = &backup_sepolicy->policydb;
 +
-+    for (i = 0; i < pdb->p_classes.table.size && !cls; i++) {{
-+        for (node = pdb->p_classes.table.htable[i]; node; node = node->next) {{
-+            if (node->key && !strcmp((const char *)node->key, "process")) {{
++    for (i = 0; i < pdb->p_classes.table.size && !cls; i++) {
++        for (node = pdb->p_classes.table.htable[i]; node; node = node->next) {
++            if (node->key && !strcmp((const char *)node->key, "process")) {
 +                cls = node->datum;
 +                break;
-+            }}
-+        }}
-+    }}
-+    if (cls) {{
-+        for (i = 0; i < cls->permissions.table.size && !perm; i++) {{
-+            for (node = cls->permissions.table.htable[i]; node; node = node->next) {{
-+                if (node->key && !strcmp((const char *)node->key, "execmem")) {{
++            }
++        }
++    }
++    if (cls) {
++        for (i = 0; i < cls->permissions.table.size && !perm; i++) {
++            for (node = cls->permissions.table.htable[i]; node; node = node->next) {
++                if (node->key && !strcmp((const char *)node->key, "execmem")) {
 +                    perm = node->datum;
 +                    break;
-+                }}
-+            }}
-+        }}
-+        if (!perm && cls->comdatum) {{
-+            for (i = 0; i < cls->comdatum->permissions.table.size && !perm; i++) {{
-+                for (node = cls->comdatum->permissions.table.htable[i]; node; node = node->next) {{
-+                    if (node->key && !strcmp((const char *)node->key, "execmem")) {{
++                }
++            }
++        }
++        if (!perm && cls->comdatum) {
++            for (i = 0; i < cls->comdatum->permissions.table.size && !perm; i++) {
++                for (node = cls->comdatum->permissions.table.htable[i]; node; node = node->next) {
++                    if (node->key && !strcmp((const char *)node->key, "execmem")) {
 +                        perm = node->datum;
 +                        break;
-+                    }}
-+                }}
-+            }}
-+        }}
-+    }}
-+    if (cls && cls->value && perm && perm->value && perm->value <= 32) {{
++                    }
++                }
++            }
++        }
++    }
++    if (cls && cls->value && perm && perm->value && perm->value <= 32) {
 +        u16 tclass_val = cls->value;
 +        u32 mask_val = 1u << (perm->value - 1);
 +
@@ -75,11 +75,11 @@ index ca0c04a..2e2de03 100644
 +        /* write the mask last: readers test it before using tclass */
 +        WRITE_ONCE(ksu_execmem_mask, mask_val);
 +        pr_info("selinux_hide: execmem tclass=%u mask=0x%x\n", tclass_val, mask_val);
-+    }} else {{
++    } else {
 +        pr_warn("selinux_hide: system_server execmem edge not resolved\n");
-+    }}
++    }
 +    ksu_execmem_resolved = true;
-+}}
++}
 +
  enum sel_inos {
      SEL_ROOT_INO = 2,
